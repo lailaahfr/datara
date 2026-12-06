@@ -352,6 +352,16 @@ def api_prediksi():
             isi["candle_ringkas"] = {"tujuan": rupiah(tujuan) + "/kg", "bulan": bulan_id(hasil["prediksi"].index[-1], True),
                                      "perubahan": dec((tujuan - terakhir) / terakhir * 100, 1, True) + "%", "bulan_awal": bulan_id(seri.index[-1], True),
                                      "model": hasil["model"], "mape": dec(hasil["mape"]) + "%"}
+            isi["candle_evaluasi"] = {
+                "model": hasil["model"], "uji_bulan": JUMLAH_PRODUK_UJI,
+                "mape": dec(hasil["mape"]) + "%", "akurasi": dec(hasil["akurasi"]) + "%",
+                "rmse": rupiah(hasil["rmse"]) + "/kg", "mae": rupiah(hasil["mae"]) + "/kg",
+                "horizon": [{"bulan": int(hz), "mape": dec(r["MAPE (%)"]) + "%", "akurasi": dec(r["Akurasi (%)"]) + "%",
+                             "rmse": rupiah(r["RMSE (Rp/kg)"]), "mae": rupiah(r["MAE (Rp/kg)"])}
+                            for hz, r in hasil["per_horizon"].iterrows()],
+                "pembanding": [{"model": str(m), "mape": dec(r["MAPE (%)"]) + "%", "rmse": rupiah(r["RMSE (Rp/kg)"]),
+                                "terpilih": m == hasil["model"]} for m, r in hasil["tabel"].iterrows()],
+            }
             isi["candle_catatan"] = (f"Setiap batang adalah satu bulan: hijau bila harga akhir lebih tinggi dari harga awal, merah bila lebih rendah. "
                                      f"Model dipilih otomatis lewat uji mundur {JUMLAH_PRODUK_UJI} bulan: {hasil['model']} "
                                      f"(rata-rata kesalahan {dec(hasil['mape'])}%). Pita oranye adalah rentang ketidakpastian dari 90% kesalahan uji mundur. "

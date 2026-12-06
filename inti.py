@@ -304,20 +304,44 @@ def prediksi_harga(seri, bulan_depan=6, uji_bulan=24):
     kandidat = kandidat_prediksi()
     galat = {nama: [] for nama in kandidat}
     kuadrat = {nama: [] for nama in kandidat}
-    for o in range(len(y) - uji_bulan - bulan_depan + 1, len(y) - bulan_depan + 1):
+    mutlak = {nama: [] for nama in kandidat}
+    tebakan = {nama: [] for nama in kandidat}
+    asal = range(len(y) - uji_bulan - bulan_depan + 1, len(y) - bulan_depan + 1)
+    for o in asal:
         aktual = y[o:o + bulan_depan]
         for nama, f in kandidat.items():
             pred = f(y[:o], bulan_depan)
             galat[nama].append(np.abs((aktual - pred) / aktual))
             kuadrat[nama].append((aktual - pred) ** 2)
+            mutlak[nama].append(np.abs(aktual - pred))
+            tebakan[nama].append(pred)
     galat = {nama: np.array(v) for nama, v in galat.items()}
     tabel = pd.DataFrame({'MAPE (%)': {nama: v.mean() * 100 for nama, v in galat.items()},
-                          'RMSE (Rp/kg)': {nama: np.sqrt(np.mean(v)) for nama, v in kuadrat.items()}})
+                          'RMSE (Rp/kg)': {nama: np.sqrt(np.mean(v)) for nama, v in kuadrat.items()},
+                          'MAE (Rp/kg)': {nama: np.mean(v) for nama, v in mutlak.items()}})
+    tabel['Akurasi (%)'] = 100 - tabel['MAPE (%)']
     terbaik = tabel['MAPE (%)'].idxmin()
+
+    # evaluasi model terpilih: per horizon dan per bulan uji (prediksi 1 bulan ke depan)
+    kd = np.array(kuadrat[terbaik])
+    per_horizon = pd.DataFrame({'MAPE (%)': galat[terbaik].mean(axis=0) * 100,
+                                'RMSE (Rp/kg)': np.sqrt(kd.mean(axis=0)),
+                                'MAE (Rp/kg)': np.array(mutlak[terbaik]).mean(axis=0)},
+                               index=pd.Index(range(1, bulan_depan + 1), name='Horizon (bulan)'))
+    per_horizon['Akurasi (%)'] = 100 - per_horizon['MAPE (%)']
+    bulan_uji = s.index[list(asal)]
+    akt1 = y[list(asal)]
+    pred1 = np.array([p[0] for p in tebakan[terbaik]])
+    uji = pd.DataFrame({'Aktual (Rp/kg)': akt1, 'Prediksi (Rp/kg)': pred1, 'Error (Rp/kg)': akt1 - pred1,
+                        'Error absolut (%)': np.abs((akt1 - pred1) / akt1) * 100}, index=bulan_uji)
+    uji.index.name = 'Bulan'
+
     lebar = np.maximum.accumulate(np.quantile(galat[terbaik], 0.9, axis=0))
     tanggal = pd.date_range(s.index[-1] + pd.offsets.MonthBegin(1), periods=bulan_depan, freq='MS')
     pred = kandidat[terbaik](y, bulan_depan)
-    return {'model': terbaik, 'mape': float(tabel.loc[terbaik, 'MAPE (%)']), 'rmse': float(tabel.loc[terbaik, 'RMSE (Rp/kg)']), 'tabel': tabel.round(2),
+    return {'model': terbaik, 'mape': float(tabel.loc[terbaik, 'MAPE (%)']), 'rmse': float(tabel.loc[terbaik, 'RMSE (Rp/kg)']),
+            'mae': float(tabel.loc[terbaik, 'MAE (Rp/kg)']), 'akurasi': float(tabel.loc[terbaik, 'Akurasi (%)']),
+            'tabel': tabel.round(2), 'per_horizon': per_horizon.round(2), 'uji': uji.round(2),
             'prediksi': pd.Series(pred, index=tanggal), 'bawah': pd.Series(pred * (1 - lebar), index=tanggal),
             'atas': pd.Series(pred * (1 + lebar), index=tanggal)}
 
@@ -546,3 +570,17 @@ def tambah_fitur_eksternal(out, cuaca=None, oni=None):
 
 def daftar_fitur_eksternal(out):
     return [c for c in out.columns if c.startswith(('hujan_', 'suhu_', 'anom_', 'oni_', 'ramadan_', 'idulfitri_'))]
+
+
+def evaluasi_satu_seri(tugas, bulan_depan=6, uji_bulan=24):
+    wilayah, item, seri = tugas
+    hasil = prediksi_harga(seri, bulan_depan, uji_bulan)
+    if hasil is None:
+        return None
+    return {'wilayah': wilayah, 'komoditas': item, 'model': hasil['model'], 'MAPE (%)': hasil['mape'],
+            'Akurasi (%)': hasil['akurasi'], 'RMSE (Rp/kg)': hasil['rmse'], 'MAE (Rp/kg)': hasil['mae']}
+
+
+def proses_partisi(partisi):
+    # satu partisi = sekumpulan seri harga; dikerjakan berurutan oleh satu worker
+    return [h for h in (evaluasi_satu_seri(t) for t in partisi) if h is not None]
