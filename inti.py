@@ -345,7 +345,6 @@ def prediksi_harga(seri, bulan_depan=6, uji_bulan=24):
             'prediksi': pd.Series(pred, index=tanggal), 'bawah': pd.Series(pred * (1 - lebar), index=tanggal),
             'atas': pd.Series(pred * (1 + lebar), index=tanggal)}
 
-
 def titik_di_cincin(x, y, cincin):
     c = np.asarray(cincin)
     x1, y1, x2, y2 = c[:-1, 0], c[:-1, 1], c[1:, 0], c[1:, 1]
