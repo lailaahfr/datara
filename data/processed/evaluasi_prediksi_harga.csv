@@ -1,0 +1,10 @@
+Komoditas,Model terpilih,MAPE (%),Akurasi (%),RMSE (Rp/kg),MAE (Rp/kg)
+eggs,Theta,2.5,97.5,893.28,752.51
+garlic,Theta,5.14,94.86,2713.0,2086.38
+meat_beef,"SARIMA (1,1,0)(1,1,0)12",0.95,99.05,2086.29,1351.34
+meat_chicken,Linear (36 bulan),4.26,95.74,1948.12,1598.4
+meat_chicken_broiler,Linear (36 bulan),4.23,95.77,1927.03,1591.22
+oil,Theta,2.02,97.98,629.62,441.1
+onions,Linear (36 bulan),10.86,89.14,5570.14,4481.94
+rice,Theta,0.72,99.28,156.73,112.19
+sugar,Theta,2.06,97.94,452.57,375.07
